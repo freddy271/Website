@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
-import { Bot, CalendarDays, CreditCard, Database, Download, KeyRound, Mail, Trash2, Upload } from "lucide-react";
+import { Bot, CalendarDays, CreditCard, Database, Download, KeyRound, Mail, Sparkles, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
@@ -208,11 +208,40 @@ const INTEGRATIONS = [
   },
 ];
 
+function AutofillStatus() {
+  const [provider, setProvider] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    fetch("/api/autofill").then((r) => r.json()).then((d) => setProvider(d.provider ?? null)).catch(() => setProvider(null));
+  }, []);
+  return (
+    <Card className="p-4">
+      <div className="flex items-start gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2"><Sparkles className="h-4 w-4 text-muted" /></div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-fg">AI lead auto-fill</span>
+            {provider === undefined ? null : provider ? (
+              <Badge tone="green">Connected ({provider === "gemini" ? "Google Gemini" : "Claude"})</Badge>
+            ) : (
+              <Badge tone="amber">Needs API key</Badge>
+            )}
+          </div>
+          <p className="mt-1 text-[13px] text-muted">Paste a business&apos;s website or listing link, or a screenshot, in the Add lead form and the details are filled in for you to review.</p>
+          <dl className="mt-3 grid gap-2 text-xs">
+            <div><dt className="inline font-medium text-fg">Requires: </dt><dd className="inline text-muted">A free Google Gemini API key saved as GEMINI_API_KEY in .env.local (or an Anthropic key as ANTHROPIC_API_KEY). See README, &quot;Auto-fill leads&quot;.</dd></div>
+          </dl>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 function Integrations() {
   return (
     <div className="space-y-4">
+      <AutofillStatus />
       <p className="text-[13px] text-muted">
-        These integrations are <strong className="text-fg">not connected</strong>. Each needs credentials from an outside service, so nothing here pretends to work.
+        The integrations below are <strong className="text-fg">not connected</strong>. Each needs credentials from an outside service, so nothing here pretends to work.
         The data model is already prepared for each one.
       </p>
       {INTEGRATIONS.map((i) => (

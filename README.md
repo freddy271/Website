@@ -72,6 +72,31 @@ npm run dev
 
 ---
 
+## Auto-fill leads (optional, free)
+
+In **Leads → Add lead** you can paste a business's website or Google Maps / Yelp / Facebook link, or upload, drag in or paste (`Ctrl + V`) a screenshot, and the form fills itself in. You always review before saving, and it only fills empty fields.
+
+It uses Google's Gemini AI, which has a free tier.
+
+1. Go to <https://aistudio.google.com/apikey> and sign in with a Google account.
+2. Click **Create API key** and copy it.
+3. In PowerShell, in the project folder, add it to `.env.local` (replace the value first):
+
+```powershell
+Add-Content -Encoding utf8 .env.local "GEMINI_API_KEY=paste-your-key-here"
+```
+
+4. Stop the app (`Ctrl + C`) and start it again with `npm run dev`.
+5. Check **Settings → Integrations**: "AI lead auto-fill" should say **Connected (Google Gemini)**.
+
+Good to know:
+
+- **Free limits:** the free tier allows a limited number of requests per minute and per day (shown at <https://aistudio.google.com/rate-limit>). The default model, `gemini-3.5-flash-lite`, has the highest free daily limit. If you hit the limit, the app tells you; the daily limit resets at midnight Pacific time.
+- **Privacy:** on the free tier Google may use what you send to improve its products. Only send public business info (which is what this is for).
+- **Links vs screenshots:** some sites (Google Maps, Facebook, Instagram) block automated visits or need JavaScript, so a link may not work. Take a screenshot (`Win + Shift + S`) and paste it instead.
+- **Prefer Claude?** Put `ANTHROPIC_API_KEY=...` in `.env.local` instead (paid per use, from <https://platform.claude.com>). Gemini is used if both are set.
+- **Online (Vercel):** add `GEMINI_API_KEY` under **Project → Settings → Environment Variables**, then redeploy.
+
 ## Put it online (open it from any device)
 
 The easiest host is **Vercel** (free for personal use):
@@ -114,9 +139,9 @@ supabase/migrations/   database schema, security rules and triggers
 - **Recurring monthly revenue** = active monthly services + yearly services ÷ 12 (client profile → Services).
 - A lead and a client are the same business record, so converting a lead keeps every call, email, task and note.
 
-### Integrations (not connected yet)
+### Integrations
 
-Gmail, Google Calendar, Stripe and AI business research need credentials from those services. **Settings → Integrations** explains what each needs. Nothing in the app pretends they work. The data model already has the fields they will use (e.g. Gmail message/thread IDs on emails, `stripe` as a payment method).
+AI lead auto-fill works once you add a Gemini key (see "Auto-fill leads" above). Gmail, Google Calendar, Stripe and AI business research need credentials from those services. **Settings → Integrations** explains what each needs. Nothing in the app pretends they work. The data model already has the fields they will use (e.g. Gmail message/thread IDs on emails, `stripe` as a payment method).
 
 ## Useful commands
 

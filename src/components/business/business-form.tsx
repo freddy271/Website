@@ -8,6 +8,9 @@ import { useForm } from "@/hooks/use-form";
 import { BUSINESS_CATEGORIES, CLIENT_STATUSES, LEAD_SOURCES, STAGES } from "@/lib/constants";
 import { useDb, withToast } from "@/lib/db";
 import type { Business, Stage } from "@/lib/types";
+import { AutofillPanel } from "./autofill-panel";
+import type { AutofillResult } from "@/lib/autofill";
+import { toast } from "sonner";
 import { money, optionalEmail, optionalPhone, optionalText, optionalUrl, requiredText } from "@/lib/validation";
 
 const schema = z.object({
@@ -65,6 +68,32 @@ function Inner({ onClose, business, defaultStage, onSaved }: { onClose: () => vo
   });
   const isClient = !!business?.client_status;
 
+  /** Puts AI-extracted details into empty fields only, so nothing you typed is overwritten. */
+  const applyAutofill = (r: AutofillResult) => {
+    const merge = (prev: Record<string, unknown>) => {
+      const next = { ...prev };
+      let filled = 0;
+      for (const [key, value] of Object.entries(r) as [keyof AutofillResult, string][]) {
+        const v = value.trim();
+        if (!v) continue;
+        const current = String(next[key] ?? "").trim();
+        if (key === "notes") {
+          if (current.includes(v)) continue;
+          next.notes = current ? `${current}\n\n${v}` : v;
+          filled++;
+        } else if (!current) {
+          next[key] = v;
+          filled++;
+        }
+      }
+      return { next, filled };
+    };
+    const { filled } = merge(f.values);
+    f.setValues((prev) => merge(prev).next);
+    if (filled) toast.success(`Filled ${filled} field${filled === 1 ? "" : "s"}. Check them before saving.`);
+    else toast.info("Nothing new found to fill in.");
+  };
+
   const submit = f.handleSubmit(async (data) => {
     const values: Record<string, unknown> = { ...data };
     if (!isClient) delete values.client_status;
@@ -95,6 +124,7 @@ function Inner({ onClose, business, defaultStage, onSaved }: { onClose: () => vo
       }
     >
       <form onSubmit={submit} className="space-y-5">
+        {!business && <AutofillPanel onResult={applyAutofill} />}
         <section className="grid gap-4 sm:grid-cols-2">
           <Field label="Business name" required error={f.errors.name} className="sm:col-span-2">
             <Input {...f.field("name")} autoFocus placeholder="e.g. Sunrise Bakery" />
