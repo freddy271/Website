@@ -60,7 +60,16 @@ export default function DashboardPage() {
   const revenueByClient = useMemo(() => {
     const totals = new Map<string, number>();
     for (const i of income) if (i.business_id) totals.set(i.business_id, (totals.get(i.business_id) ?? 0) + Number(i.amount));
-    return [...totals.entries()].map(([id, value]) => ({ label: bmap.get(id)?.name ?? "Unknown", value })).sort((a, b) => b.value - a.value).slice(0, 6);
+    // Payments always belong to an existing business (deletes cascade), but right after a refresh the
+    // payments list can arrive before the businesses list. Skip names we can't resolve yet; key rows by id
+    // so two clients with the same name never collide.
+    return [...totals.entries()]
+      .flatMap(([id, value]) => {
+        const name = bmap.get(id)?.name;
+        return name ? [{ id, label: name, value }] : [];
+      })
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 6);
   }, [income, bmap]);
 
   const today = todayISO();

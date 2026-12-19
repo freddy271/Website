@@ -120,13 +120,13 @@ export function DonutChart({ data, height = 200, center }: { data: { label: stri
 }
 
 /** Horizontal bars ranked by value, single colour, direct value labels. */
-export function RankedBars({ data, color = CHART.revenue, format = (v: number) => money(v), empty = "No data yet." }: { data: { label: string; value: number }[]; color?: string; format?: (v: number) => string; empty?: string }) {
+export function RankedBars({ data, color = CHART.revenue, format = (v: number) => money(v), empty = "No data yet." }: { data: { id?: string; label: string; value: number }[]; color?: string; format?: (v: number) => string; empty?: string }) {
   const max = Math.max(...data.map((d) => d.value), 0);
   if (!data.length || !max) return <p className="py-10 text-center text-xs text-faint">{empty}</p>;
   return (
     <ul className="space-y-2.5">
       {data.map((d) => (
-        <li key={d.label} className="group" title={`${d.label}: ${format(d.value)}`}>
+        <li key={d.id ?? d.label} className="group" title={`${d.label}: ${format(d.value)}`}>
           <div className="mb-1 flex justify-between gap-3 text-xs">
             <span className="truncate text-muted group-hover:text-fg">{d.label}</span>
             <span className="font-medium text-fg tabular">{format(d.value)}</span>
