@@ -15,6 +15,7 @@ import { StatCard } from "@/components/ui/stat";
 import { RowMenu } from "@/components/ui/menu";
 import { useConfirm } from "@/components/ui/confirm";
 import { Timeline } from "@/components/common/timeline";
+import { AuditCard } from "@/components/audit/audit-card";
 import { BusinessForm } from "./business-form";
 import { ConvertDialog } from "./convert-dialog";
 import { ServiceForm } from "./service-form";
@@ -171,6 +172,13 @@ export function BusinessProfile({ id }: { id: string }) {
                   <a className="inline-flex items-center gap-1 hover:text-[#a2a9ff]" href={v!} target="_blank" rel="noreferrer"><Globe className="h-3 w-3" /> Open</a>
                 </KeyValue>
               ))}
+              {b.google_maps_url && (
+                <KeyValue label="Google">
+                  <a className="inline-flex items-center gap-1 hover:text-[#a2a9ff]" href={b.google_maps_url} target="_blank" rel="noreferrer">
+                    {b.google_rating != null ? `★ ${b.google_rating} (${b.google_review_count ?? 0})` : "Maps listing"} <ExternalLink className="h-3 w-3" />
+                  </a>
+                </KeyValue>
+              )}
               <KeyValue label="Lead source">{b.lead_source}</KeyValue>
               <KeyValue label="Estimated value">{money(b.estimated_value)}</KeyValue>
               <KeyValue label="Date added">{fmtDate(b.created_at)}</KeyValue>
@@ -202,6 +210,8 @@ export function BusinessProfile({ id }: { id: string }) {
           </Card>
         </div>
 
+        <div className="min-w-0 space-y-6">
+        {!isClient && <AuditCard business={b} />}
         <Card className="min-w-0">
           <Tabs tabs={tabs} value={tab} onChange={setTab} className="px-2" />
           <div className="p-3">
@@ -301,6 +311,7 @@ export function BusinessProfile({ id }: { id: string }) {
             )}
           </div>
         </Card>
+        </div>
       </div>
 
       <BusinessForm open={editOpen} business={b} onClose={() => setEditOpen(false)} />

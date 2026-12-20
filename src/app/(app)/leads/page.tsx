@@ -2,7 +2,14 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Download, Globe, Pencil, Phone, Plus, Trash2 } from "lucide-react";
+import { Building2, Download, Gauge, Globe, Pencil, Phone, Plus, Search, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
+import { auditBusiness } from "@/components/audit/api";
+import { VerdictBadge } from "@/components/audit/verdict-badge";
+import { VERDICTS } from "@/lib/audit";
+import { websiteKind, WEBSITE_KIND_LABEL } from "@/lib/lead-finder";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
@@ -42,6 +49,9 @@ function Leads() {
   const [stage, setStage] = useState("");
   const [category, setCategory] = useState("");
   const [source, setSource] = useState("");
+  const [site, setSite] = useState("");
+  const qc = useQueryClient();
+  const [auditing, setAuditing] = useState<string | null>(null);
   const [editing, setEditing] = useState<Business | null | undefined>(undefined);
   const [callFor, setCallFor] = useState<string | null>(null);
 
@@ -56,9 +66,12 @@ function Leads() {
         if (stage && b.stage !== stage) return false;
         if (category && b.category !== category) return false;
         if (source && b.lead_source !== source) return false;
+        if (site === "none" && websiteKind(b.website) === "own") return false;
+        if (site === "not_audited" && (websiteKind(b.website) !== "own" || b.website_verdict)) return false;
+        if (site && !["none", "not_audited"].includes(site) && b.website_verdict !== site) return false;
         return matches(query, b.name, b.contact_name, b.email, b.phone, b.city, b.category, b.notes);
       }),
-    [data, view, stage, category, source, query],
+    [data, view, stage, category, source, site, query],
   );
 
   const pipelineValue = rows.filter((b) => b.stage !== "lost").reduce((s, b) => s + Number(b.estimated_value), 0);
@@ -71,6 +84,19 @@ function Leads() {
       })
     )
       await withToast(() => db.remove("businesses", b.id), "Lead deleted");
+  };
+
+  const runAudit = async (b: Business) => {
+    setAuditing(b.id);
+    try {
+      const a = await auditBusiness(b);
+      await qc.invalidateQueries();
+      toast.success(`${b.name}: ${a.overall ?? "–"}/100`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Audit failed");
+    } finally {
+      setAuditing(null);
+    }
   };
 
   const setStageFor = (b: Business, s: Stage) => withToast(() => db.update("businesses", b.id, { stage: s }), `Moved to ${STAGES.find((x) => x.value === s)?.label}`);
@@ -107,14 +133,24 @@ function Leads() {
     {
       key: "website",
       header: "Website",
-      cell: (b) =>
-        b.website ? (
-          <a href={b.website} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-xs text-muted hover:text-fg">
-            <Globe className="h-3 w-3" /> {b.website.replace(/^https?:\/\//, "").slice(0, 24)}
-          </a>
-        ) : (
-          <Badge tone="amber" dot={false}>No website</Badge>
-        ),
+      sortValue: (b) => (b.website ? b.website_audit?.overall ?? 101 : -1),
+      cell: (b) => {
+        const kind = websiteKind(b.website);
+        return (
+          <div className="flex flex-col items-start gap-1">
+            {b.website ? (
+              <a href={b.website} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-xs text-muted hover:text-fg">
+                <Globe className="h-3 w-3" /> {b.website.replace(/^https?:\/\//, "").slice(0, 24)}
+              </a>
+            ) : null}
+            {kind !== "own" ? (
+              <Badge tone="amber" dot={false}>{WEBSITE_KIND_LABEL[kind]}</Badge>
+            ) : (
+              <VerdictBadge verdict={b.website_verdict} score={b.website_audit?.overall} />
+            )}
+          </div>
+        );
+      },
     },
     {
       key: "stage",
@@ -139,6 +175,7 @@ function Leads() {
         <RowMenu
           items={[
             { label: "Log call", icon: <Phone className="h-3.5 w-3.5" />, onClick: () => setCallFor(b.id) },
+            !!b.website && { label: auditing === b.id ? "Auditing…" : b.website_audit ? "Re-run website audit" : "Audit website", icon: <Gauge className="h-3.5 w-3.5" />, disabled: !!auditing, onClick: () => runAudit(b) },
             { label: "Edit", icon: <Pencil className="h-3.5 w-3.5" />, onClick: () => setEditing(b) },
             { label: "Delete", icon: <Trash2 className="h-3.5 w-3.5" />, danger: true, onClick: () => remove(b) },
           ]}
@@ -152,7 +189,7 @@ function Leads() {
       "leads.csv",
       rows.map((b) => ({
         Business: b.name, Category: b.category, Contact: b.contact_name, Phone: b.phone, Email: b.email, Address: b.address, City: b.city,
-        Website: b.website, Stage: STAGES.find((s) => s.value === b.stage)?.label, Source: b.lead_source, "Estimated value": b.estimated_value,
+        Website: b.website, "Website verdict": VERDICTS.find((v) => v.value === b.website_verdict)?.label, "Website score": b.website_audit?.overall, Stage: STAGES.find((s) => s.value === b.stage)?.label, Source: b.lead_source, "Estimated value": b.estimated_value,
         Added: fmtDate(b.created_at, "yyyy-MM-dd"), Notes: b.notes,
       })),
     );
@@ -172,6 +209,7 @@ function Leads() {
         actions={
           <>
             <Button onClick={exportCsv} disabled={!rows.length}><Download className="h-3.5 w-3.5" /> Export CSV</Button>
+            <Link href="/lead-finder"><Button><Search className="h-3.5 w-3.5" /> Find leads</Button></Link>
             <Button variant="primary" onClick={() => setEditing(null)}><Plus className="h-3.5 w-3.5" /> Add lead</Button>
           </>
         }
@@ -204,8 +242,14 @@ function Leads() {
             <option value="">All sources</option>
             {LEAD_SOURCES.map((c) => <option key={c}>{c}</option>)}
           </Select>
-          {(stage || category || source || query) && (
-            <Button variant="ghost" size="sm" onClick={() => { setStage(""); setCategory(""); setSource(""); setQuery(""); }}>Clear filters</Button>
+          <Select value={site} onChange={(e) => setSite(e.target.value)} className="w-44">
+            <option value="">Any website</option>
+            <option value="none">No real website</option>
+            {VERDICTS.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
+            <option value="not_audited">Not audited yet</option>
+          </Select>
+          {(stage || category || source || site || query) && (
+            <Button variant="ghost" size="sm" onClick={() => { setStage(""); setCategory(""); setSource(""); setSite(""); setQuery(""); }}>Clear filters</Button>
           )}
         </div>
         {isLoading ? (

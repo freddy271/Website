@@ -64,9 +64,24 @@ const decodeEntities = (s: string) =>
 
 const uniq = (items: string[], limit: number) => [...new Set(items.map((s) => s.trim()).filter(Boolean))].slice(0, limit);
 
-/** Fetches a public page (following up to 5 redirects) and extracts its useful text and contact details. */
-export async function readPage(input: string): Promise<PageSnapshot> {
+export interface FetchedPage {
+  /** Final URL after redirects. */
+  url: string;
+  html: string;
+  /** Milliseconds until the full HTML was downloaded. */
+  ms: number;
+  bytes: number;
+  /** True when the download was cut at MAX_BYTES. */
+  truncated: boolean;
+  /** True when an http:// address redirected to https://. */
+  redirectedToHttps: boolean;
+}
+
+/** Downloads a public page's HTML (following up to 5 redirects). Throws PageReadError with a friendly message. */
+export async function fetchPage(input: string): Promise<FetchedPage> {
   let url = normaliseUrl(input);
+  const startedHttp = url.protocol === "http:";
+  const started = Date.now();
   let res: Response | null = null;
   for (let hop = 0; hop < 6; hop++) {
     await assertPublicHost(url);
@@ -98,6 +113,7 @@ export async function readPage(input: string): Promise<PageSnapshot> {
   const reader = res.body?.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
+  let truncated = false;
   if (reader) {
     for (;;) {
       const { done, value } = await reader.read();
@@ -105,12 +121,26 @@ export async function readPage(input: string): Promise<PageSnapshot> {
       chunks.push(value);
       size += value.length;
       if (size > MAX_BYTES) {
+        truncated = true;
         await reader.cancel();
         break;
       }
     }
   }
-  return extractPage(new TextDecoder().decode(Buffer.concat(chunks)), url.toString());
+  return {
+    url: url.toString(),
+    html: new TextDecoder().decode(Buffer.concat(chunks)),
+    ms: Date.now() - started,
+    bytes: size,
+    truncated,
+    redirectedToHttps: startedHttp && url.protocol === "https:",
+  };
+}
+
+/** Fetches a public page and extracts its useful text and contact details. */
+export async function readPage(input: string): Promise<PageSnapshot> {
+  const page = await fetchPage(input);
+  return extractPage(page.html, page.url);
 }
 
 /** Pulls title, contact details, social links, JSON-LD and readable text out of raw HTML. */

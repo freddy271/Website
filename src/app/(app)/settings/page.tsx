@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import { z } from "zod";
-import { Bot, CalendarDays, CreditCard, Database, Download, KeyRound, Mail, Sparkles, Trash2, Upload } from "lucide-react";
+import { CalendarDays, CreditCard, Database, Download, Gauge, KeyRound, Mail, Radar, Sparkles, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
@@ -201,11 +202,6 @@ const INTEGRATIONS = [
     needs: "A Stripe account, its secret key and a webhook signing secret, stored as Supabase Edge Function secrets (never in the browser).",
     ready: "Payments are already a 'stripe' method on income records, so webhook payments will update invoice balances and finances like manual ones.",
   },
-  {
-    icon: Bot, name: "AI business research", what: "Find local businesses without websites and draft personalised outreach.",
-    needs: "An API key for an AI provider (for example Anthropic's Claude API) and, for discovery, a places/maps data API key.",
-    ready: "Found businesses will be saved as normal leads with source, notes and estimated value.",
-  },
 ];
 
 function AutofillStatus() {
@@ -236,10 +232,77 @@ function AutofillStatus() {
   );
 }
 
+function LeadFinderStatus() {
+  const db = useDb();
+  const { data: settings } = useSettings();
+  const [configured, setConfigured] = useState<boolean | undefined>(undefined);
+  const [limit, setLimit] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/lead-finder").then((r) => r.json()).then((d) => setConfigured(!!d.configured)).catch(() => setConfigured(false));
+  }, []);
+  const current = limit ?? String(settings?.places_monthly_limit ?? 1000);
+  const save = () => {
+    const n = Number(current);
+    if (!Number.isInteger(n) || n < 0) return toast.error("Enter a whole number, 0 or more.");
+    withToast(() => db.updateSettings({ places_monthly_limit: n }), "Monthly search limit saved");
+  };
+  return (
+    <Card className="p-4">
+      <div className="flex items-start gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2"><Radar className="h-4 w-4 text-muted" /></div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-fg">Lead finder (Google Places)</span>
+            {configured === undefined ? null : configured ? <Badge tone="green">Connected</Badge> : <Badge tone="amber">Needs credentials</Badge>}
+          </div>
+          <p className="mt-1 text-[13px] text-muted">Search Google Maps by business type and city, see which businesses have no website, and add them as leads.</p>
+          <dl className="mt-3 grid gap-2 text-xs">
+            <div><dt className="inline font-medium text-fg">Requires: </dt><dd className="inline text-muted">A Google Cloud API key with &quot;Places API (New)&quot; enabled, saved as GOOGLE_API_KEY in .env.local. Google requires a billing account but includes a free monthly allowance. See README, &quot;Lead finder and website audits&quot;.</dd></div>
+          </dl>
+          <div className="mt-3">
+            <div className="mb-1.5 text-xs font-medium text-muted">Max searches per month</div>
+            <div className="flex items-center gap-2">
+              <Input type="number" min={0} step={1} value={current} onChange={(e) => setLimit(e.target.value)} className="w-32" aria-label="Max searches per month" />
+              <Button onClick={save}>Save</Button>
+            </div>
+            <p className="mt-1.5 text-xs text-faint">The app stops searching at this number. Google&apos;s free allowance was 1,000 a month when this was built; check your Google Cloud billing page.</p>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function AuditStatus() {
+  const [hasKey, setHasKey] = useState<boolean | undefined>(undefined);
+  useEffect(() => {
+    fetch("/api/audit").then((r) => r.json()).then((d) => setHasKey(!!d.pagespeedKey)).catch(() => setHasKey(false));
+  }, []);
+  return (
+    <Card className="p-4">
+      <div className="flex items-start gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2"><Gauge className="h-4 w-4 text-muted" /></div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-fg">Website audits (Google PageSpeed)</span>
+            {hasKey === undefined ? null : hasKey ? <Badge tone="green">Connected (your key)</Badge> : <Badge tone="amber">Works without key, limited</Badge>}
+          </div>
+          <p className="mt-1 text-[13px] text-muted">Scores a lead&apos;s website for mobile speed, SEO, accessibility and basics, flags outdated sites and writes talking points for your call.</p>
+          <dl className="mt-3 grid gap-2 text-xs">
+            <div><dt className="inline font-medium text-fg">Requires: </dt><dd className="inline text-muted">Nothing for the basic checks. Speed and SEO scores come from Google PageSpeed Insights, whose shared keyless allowance is often used up. Enable &quot;PageSpeed Insights API&quot; on the same GOOGLE_API_KEY (free, about 25,000 audits a day).</dd></div>
+          </dl>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 function Integrations() {
   return (
     <div className="space-y-4">
       <AutofillStatus />
+      <LeadFinderStatus />
+      <AuditStatus />
       <p className="text-[13px] text-muted">
         The integrations below are <strong className="text-fg">not connected</strong>. Each needs credentials from an outside service, so nothing here pretends to work.
         The data model is already prepared for each one.

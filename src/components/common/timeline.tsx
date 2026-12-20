@@ -2,7 +2,7 @@
 
 import { useMemo, type ReactNode } from "react";
 import {
-  ArrowRightLeft, CircleDollarSign, FileText, FolderKanban, Inbox, Mail, Phone, Sparkles, UserCheck,
+  ArrowRightLeft, CircleDollarSign, Gauge, FileText, FolderKanban, Inbox, Mail, Phone, Sparkles, UserCheck,
 } from "lucide-react";
 import { OptionBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/misc";
@@ -22,6 +22,7 @@ const ACTIVITY_ICONS: Record<string, { icon: ReactNode; cls: string }> = {
   invoice_status: { icon: <FileText className="h-3.5 w-3.5" />, cls: "bg-white/5 text-muted" },
   project_created: { icon: <FolderKanban className="h-3.5 w-3.5" />, cls: "bg-active/15 text-active" },
   project_status: { icon: <FolderKanban className="h-3.5 w-3.5" />, cls: "bg-active/15 text-active" },
+  website_audit: { icon: <Gauge className="h-3.5 w-3.5" />, cls: "bg-warn/15 text-warn" },
 };
 
 /** Chronological communication + activity history for one business (newest first). */

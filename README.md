@@ -97,6 +97,48 @@ Good to know:
 - **Prefer Claude?** Put `ANTHROPIC_API_KEY=...` in `.env.local` instead (paid per use, from <https://platform.claude.com>). Gemini is used if both are set.
 - **Online (Vercel):** add `GEMINI_API_KEY` under **Project → Settings → Environment Variables**, then redeploy.
 
+## Lead finder and website audits
+
+**Lead Finder** (sidebar) searches Google Maps for a business type in a town, for example "plumbers" in "Dallas, TX". It shows every business with its phone, Google rating and website, flags the ones with **no website**, only a **social page** or a **free builder site**, and lets you tick the ones you want and click **Add as leads**. Businesses already in your leads are marked and can't be added twice.
+
+**Website audits** score a lead's current site for mobile speed, mobile-friendliness, SEO and basics (HTTPS, tap-to-call, contact form, old copyright year, outdated code), mark it **Good**, **Needs work** or **Outdated**, and write plain-language talking points for your sales call. Run one from a lead's page (**Website audit → Run audit**), from the **…** menu on the Leads list, or for many sites at once in Lead Finder. The Leads list can then be filtered by **Any website → Outdated site / No real website**.
+
+### What needs a key
+
+| Feature | Without a key | With `GOOGLE_API_KEY` |
+|---|---|---|
+| Website audits | Works. The basic checks always run; speed/SEO scores use Google's shared keyless allowance, which is often used up | Reliable speed/SEO scores (free, about 25,000 audits a day) |
+| Lead Finder | Not available (shows "Needs credentials") | Works. Google's free allowance covered about 1,000 searches a month (up to 20 businesses each) when this was built |
+
+### Set up the Google API key (one time, about 10 minutes)
+
+Google asks for a billing account (a card) before Places searches work, even inside the free allowance. The app stops at your own monthly limit (default 1,000, change it in **Settings → Integrations**) so you don't go past the free allowance by accident. Prices and free allowances can change, so check <https://developers.google.com/maps/billing-and-pricing/pricing>.
+
+1. Go to <https://console.cloud.google.com> and sign in with your Google account.
+2. Top bar → project picker → **New project** → name it `AgencyOS` → **Create**. Make sure the new project is selected in the top bar.
+3. Left menu → **Billing** → link or create a billing account (needed for Places).
+4. Left menu → **APIs & Services → Library**. Search **Places API (New)** → **Enable**. Go back, search **PageSpeed Insights API** → **Enable**.
+5. Left menu → **APIs & Services → Credentials** → **Create credentials → API key**. Copy the key.
+6. Click the new key to edit it. Under **API restrictions** choose **Restrict key**, tick **Places API (New)** and **PageSpeed Insights API**, then **Save**. (Leave "Application restrictions" as **None**; the key is only used by the app's server, never in the browser.)
+7. Optional safety net: **APIs & Services → Places API (New) → Quotas & System Limits**, find the per-day limit for Text Search requests, click the pencil, and set it to `33` (about 1,000 a month). Google renames these screens now and then, so the wording may differ slightly.
+8. In PowerShell, in the project folder, add the key to `.env.local` (replace the value first):
+
+```powershell
+cd $HOME\Documents\AgencyOS
+Add-Content -Encoding utf8 .env.local "GOOGLE_API_KEY=paste-your-key-here"
+```
+
+9. Stop the app (`Ctrl + C`) and start it again with `npm run dev`.
+10. Check **Settings → Integrations**: "Lead finder" should say **Connected**, and "Website audits" **Connected (your key)**.
+
+Good to know:
+
+- **Each search costs one request**, and so does each **Load 20 more** (up to 60 results per search). The counter on the Lead Finder page shows how many you've used this month.
+- **"Site didn't load"** means the app couldn't open the site. Open it yourself before you pitch: some sites only block automated checks.
+- **Audits take 20 to 60 seconds** each because Google loads the site on a simulated phone.
+- **Online (Vercel):** add `GOOGLE_API_KEY` under **Project → Settings → Environment Variables**, then redeploy.
+- Separate keys are also supported: `GOOGLE_PLACES_API_KEY` and `PAGESPEED_API_KEY`.
+
 ## Put it online (open it from any device)
 
 The easiest host is **Vercel** (free for personal use):
@@ -141,7 +183,7 @@ supabase/migrations/   database schema, security rules and triggers
 
 ### Integrations
 
-AI lead auto-fill works once you add a Gemini key (see "Auto-fill leads" above). Gmail, Google Calendar, Stripe and AI business research need credentials from those services. **Settings → Integrations** explains what each needs. Nothing in the app pretends they work. The data model already has the fields they will use (e.g. Gmail message/thread IDs on emails, `stripe` as a payment method).
+AI lead auto-fill works once you add a Gemini key (see "Auto-fill leads" above). Lead Finder needs a Google API key, and website audits work better with one (see "Lead finder and website audits"). Gmail, Google Calendar and Stripe need credentials from those services. **Settings → Integrations** explains what each needs. Nothing in the app pretends they work. The data model already has the fields they will use (e.g. Gmail message/thread IDs on emails, `stripe` as a payment method).
 
 ## Useful commands
 

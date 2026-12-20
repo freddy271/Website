@@ -1,5 +1,7 @@
 // Row types that mirror supabase/migrations. Keep in sync when the schema changes.
 
+import type { Verdict, WebsiteAudit } from "./audit";
+
 export type Stage =
   | "new_lead" | "researching" | "ready_to_contact" | "contacted" | "follow_up_needed"
   | "interested" | "negotiating" | "proposal_sent" | "won" | "lost";
@@ -45,6 +47,7 @@ export interface Settings {
   invoice_footer: string | null;
   payment_instructions: string | null;
   sample_data_loaded: boolean;
+  places_monthly_limit: number;
 }
 
 export interface Business extends Owned {
@@ -71,6 +74,13 @@ export interface Business extends Owned {
   lost_reason: string | null;
   client_status: ClientStatus | null;
   client_since: string | null;
+  google_place_id: string | null;
+  google_maps_url: string | null;
+  google_rating: number | null;
+  google_review_count: number | null;
+  website_audit: WebsiteAudit | null;
+  website_audited_at: string | null;
+  website_verdict: Verdict | null;
   is_sample: boolean;
   updated_at: string;
 }
