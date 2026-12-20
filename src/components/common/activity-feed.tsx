@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRightLeft, CircleDollarSign, FileText, FolderKanban, Mail, Phone, Sparkles, UserCheck } from "lucide-react";
+import { ArrowRightLeft, CircleDollarSign, FileText, FolderKanban, Gauge, Mail, Phone, Sparkles, UserCheck } from "lucide-react";
 import { fromNow, money } from "@/lib/format";
 import type { Activity } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ const ICON: Record<string, { icon: typeof Phone; cls: string }> = {
   project_status: { icon: FolderKanban, cls: "bg-active/15 text-active" },
   invoice_created: { icon: FileText, cls: "bg-white/5 text-muted" },
   invoice_status: { icon: FileText, cls: "bg-white/5 text-muted" },
+  website_audit: { icon: Gauge, cls: "bg-warn/15 text-warn" },
 };
 
 function hrefFor(a: Activity) {

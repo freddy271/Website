@@ -1,26 +1,12 @@
-import { createClient } from "@supabase/supabase-js";
 import { AUTOFILL_IMAGE_TYPES, type AutofillRequest } from "@/lib/autofill";
 import { activeProvider, AutofillError, extractLead, type AutofillSource } from "@/lib/server/autofill-ai";
+import { json, userClient } from "@/lib/server/auth";
 import { PageReadError, readPage } from "@/lib/server/page-reader";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_IMAGE_BASE64 = 6_500_000; // ~5 MB image
-
-function json(body: unknown, status = 200) {
-  return Response.json(body, { status });
-}
-
-/** Only signed-in AgencyOS users may use the AI key. */
-async function signedIn(req: Request) {
-  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!token || !url || !key) return false;
-  const { data, error } = await createClient(url, key, { auth: { persistSession: false } }).auth.getUser(token);
-  return !error && !!data.user;
-}
 
 /** Lets the form show whether auto-fill is set up, without exposing any key. */
 export async function GET() {
@@ -31,7 +17,7 @@ export async function POST(req: Request) {
   if (!activeProvider()) {
     return json({ error: "Auto-fill isn't set up yet. Add GEMINI_API_KEY to .env.local and restart the app (see README)." }, 501);
   }
-  if (!(await signedIn(req))) return json({ error: "Please sign in again." }, 401);
+  if (!(await userClient(req))) return json({ error: "Please sign in again." }, 401);
 
   let body: AutofillRequest;
   try {

@@ -1,5 +1,5 @@
 import {
-  BarChart3, Building2, CheckSquare, FileText, FolderKanban, KanbanSquare, LayoutDashboard, Mail, Phone, Settings,
+  BarChart3, Building2, CheckSquare, FileText, FolderKanban, KanbanSquare, LayoutDashboard, Mail, Phone, Radar, Settings,
   Users, Wallet, type LucideIcon,
 } from "lucide-react";
 
@@ -12,6 +12,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/leads", label: "Leads", icon: Building2 },
+  { href: "/lead-finder", label: "Lead Finder", icon: Radar },
   { href: "/pipeline", label: "Sales Pipeline", icon: KanbanSquare },
   { href: "/calls", label: "Call Logs", icon: Phone },
   { href: "/emails", label: "Emails", icon: Mail },
